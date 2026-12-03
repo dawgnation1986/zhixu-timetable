@@ -49,6 +49,11 @@ captcha8*.jpg
 q_*.html
 backup/
 
+# build credentials (只在 CI 由 secrets 生成)
+credentials/
+credentials.json
+build-meta-local.json
+
 build-outputs/
 
 dist/

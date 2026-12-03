@@ -47,7 +47,7 @@ const VENDORS: { match: RegExp; pkg: string; cls: string }[] = [
 ];
 
 function appId(): string {
-  return Constants.expoConfig?.android?.package ?? 'com.classhoke.classschedule';
+  return Constants.expoConfig?.android?.package ?? 'com.zhixu.timetable';
 }
 
 /** 打开系统「应用详情」页(自启动管理的兜底入口) */

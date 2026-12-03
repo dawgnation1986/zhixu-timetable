@@ -96,7 +96,7 @@ export async function toggleBuiltinMirror(id: string): Promise<void> {
 
 /** 测速: 拉取仓库 package.json 计时, 超时/失败返回 -1 */
 export async function testMirror(prefix: string, timeoutMs = 8000): Promise<number> {
-  const url = `${prefix}https://raw.githubusercontent.com/dawgnation1986/class-schedule/master/package.json`;
+  const url = `${prefix}https://raw.githubusercontent.com/dawgnation1986/zhixu-timetable/main/package.json`;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   const start = Date.now();

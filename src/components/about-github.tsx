@@ -5,7 +5,7 @@ import { Linking } from 'react-native';
 
 import { type Palette } from '@/constants/theme';
 
-export const REPO_HOME = 'https://github.com/dawgnation1986/class-schedule';
+export const REPO_HOME = 'https://github.com/dawgnation1986/zhixu-timetable';
 
 export function AboutGithub({
   colors,
@@ -19,7 +19,7 @@ export function AboutGithub({
       <Ionicons name="logo-github" size={18} color={colors.text} />
       <Text style={{ color: colors.textSecondary, fontSize: 13 }}>关于本项目</Text>
       <Text style={{ color: colors.textSecondary, fontSize: 11 }} numberOfLines={1}>
-        dawgnation1986/class-schedule
+        dawgnation1986/zhixu-timetable
       </Text>
     </Pressable>
   );

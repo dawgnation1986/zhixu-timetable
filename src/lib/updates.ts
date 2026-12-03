@@ -1,7 +1,7 @@
 /**
  * 应用内检查更新: 读取 GitHub Releases 最新版并与当前版本比对
- * 仓库: dawgnation1986/class-schedule (公开)
- * 发版约定: tag = v{version} (如 v1.0.0), release 资产里放 APK
+ * 仓库: dawgnation1986/zhixu-timetable (知叙课表独立仓库, 只放本 App 的 APK)
+ * 发版约定: tag = v{version} (如 v2.0.0), release 资产里放 APK
  */
 
 import Constants from 'expo-constants';
@@ -11,9 +11,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 
 import { getMirrors, testAllMirrors, type Mirror } from './gh-mirrors';
-import { IS_MINI } from './variant';
 
-const REPO = 'dawgnation1986/class-schedule';
+const REPO = 'dawgnation1986/zhixu-timetable';
 export { REPO };
 // 注意: /releases/latest 不含预发布版本; 列表接口偶发索引滞后(新版本已发布却不在列表里),
 // 所以两个接口都查, 取版本号最高的一个
@@ -69,7 +68,7 @@ type ReleaseJson = {
 
 async function fetchReleaseJson(url: string): Promise<unknown> {
   const r = await fetch(url, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'class-schedule-app' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'zhixu-timetable-app' },
   });
   if (!r.ok) return null;
   return r.json();
@@ -78,12 +77,8 @@ async function fetchReleaseJson(url: string): Promise<unknown> {
 function toUpdateInfo(j: ReleaseJson, current: string): UpdateInfo | null {
   if (!j?.tag_name) return null;
   const latest = parseTag(j.tag_name);
-  // 同一个 Release 同时挂着完整版与 Mini 的 APK: 完整版跳过 *-mini.apk,
-  // Mini 只认 mini 资产(没找到就退到 Releases 页手动下载, 绝不安装完整版)
-  const apks = (j.assets ?? []).filter((a) => a.name.toLowerCase().endsWith('.apk'));
-  const isMiniAsset = (name: string) =>
-    /(^|[-_.])mini([-_.]|$)/i.test(name) || name.toLowerCase().includes('mini');
-  const apk = apks.find((a) => (IS_MINI ? isMiniAsset(a.name) : !isMiniAsset(a.name)));
+  // 独立仓库只发布本 App 的 APK, 取第一个即可
+  const apk = (j.assets ?? []).find((a) => a.name.toLowerCase().endsWith('.apk'));
   return {
     hasUpdate: cmpVersion(latest, current) > 0,
     current,

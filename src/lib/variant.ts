@@ -5,4 +5,4 @@
 export const IS_MINI = true;
 
 /** 设置页等处的自称 */
-export const APP_TITLE = '课表助手 Mini';
+export const APP_TITLE = '知叙课表';

@@ -1,6 +1,6 @@
-name: Build & Release (Android APK)
+name: 知叙课表 APK
 
-# 触发: 手动运行 (Actions 页面 Run workflow), 或推送 v* 标签 (如 v1.0.1)
+# 触发: 推送 v* 标签 (如 v2.0.0), 或 Actions 页面手动运行
 on:
   push:
     tags:
@@ -20,13 +20,12 @@ jobs:
         with:
           node-version: 20
 
-      # 本地构建(--local)需要 JDK 17 + Android SDK; ubuntu 跑步机预装 Android SDK
+      # 本地构建(--local)需要 JDK 17 + Android SDK
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 补齐缺失的 SDK 组件并接受许可(NDK/平台版本随 Expo SDK 升级可能变化)
       - name: Ensure Android SDK components
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
@@ -34,9 +33,7 @@ jobs:
             "platforms;android-36" "build-tools;36.0.0" \
             "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
 
-      # 认证: 优先 EXPO_TOKEN (expo.dev Access Token);
-      # 否则恢复本地导出的 EAS 会话 (secrets.EAS_SESSION_JSON = ~/.expo/state.json 内容)
-      # 注意必须用 env 传递而不是 ${{ }} 内插: secret 值含 \" 转义, 内插会被 bash 二次处理导致 JSON 损坏
+      # 认证: 恢复本地导出的 EAS 会话 (secrets.EAS_SESSION_JSON = ~/.expo/state.json 内容)
       - name: Authenticate with EAS
         env:
           EAS_SESSION_JSON: ${{ secrets.EAS_SESSION_JSON }}
@@ -45,28 +42,65 @@ jobs:
           printf '%s' "$EAS_SESSION_JSON" > ~/.expo/state.json
           node -e "JSON.parse(require('fs').readFileSync(process.env.HOME+'/.expo/state.json','utf8')); console.log('state.json valid')"
 
+      # 版本号与标签保持一致
+      - name: Sync version from tag
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const a = JSON.parse(fs.readFileSync('app.json', 'utf8').replace(/^\uFEFF/, ''));
+            a.expo.version = process.env.TAG.replace(/^v/, '');
+            fs.writeFileSync('app.json', JSON.stringify(a, null, 2) + '\n');
+            console.log('version =', a.expo.version);
+          "
+
+      # 独立签名: 用仓库 secrets 里的 keystore 签名 (包名 com.zhixu.timetable)
+      - name: Write signing credentials
+        env:
+          ZX_KEYSTORE_BASE64: ${{ secrets.ZX_KEYSTORE_BASE64 }}
+          ZX_KEYSTORE_PASSWORD: ${{ secrets.ZX_KEYSTORE_PASSWORD }}
+          ZX_KEY_ALIAS: ${{ secrets.ZX_KEY_ALIAS }}
+          ZX_KEY_PASSWORD: ${{ secrets.ZX_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ZX_KEYSTORE_BASE64" ]; then
+            echo "::error::缺少 ZX_KEYSTORE_BASE64 / ZX_KEYSTORE_PASSWORD / ZX_KEY_ALIAS / ZX_KEY_PASSWORD 仓库 secrets"
+            exit 1
+          fi
+          mkdir -p credentials
+          printf '%s' "$ZX_KEYSTORE_BASE64" | base64 -d > credentials/zhixu.jks
+          node -e "
+            const fs = require('fs');
+            fs.writeFileSync('credentials.json', JSON.stringify({
+              android: { keystore: {
+                keystorePath: 'credentials/zhixu.jks',
+                keystorePassword: process.env.ZX_KEYSTORE_PASSWORD,
+                keyAlias: process.env.ZX_KEY_ALIAS,
+                keyPassword: process.env.ZX_KEY_PASSWORD,
+              } },
+            }, null, 2));
+          "
+
       - name: Install dependencies
         run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 
-      # 用 EAS 本地构建(在 runner 上直接 Gradle 编译):
-      # 1) 不消耗 Expo Free 云端构建配额  2) 自动从 EAS 服务器拉取托管签名密钥, 与历史包同签名
+      # 用 EAS 本地构建(在 runner 上直接 Gradle 编译), 不消耗云端构建配额
       - name: Build Android APK (EAS local build)
         run: |
           npx eas-cli@latest build \
             --platform android \
-            --profile preview \
+            --profile mini \
             --local \
             --non-interactive \
-            --output class-schedule.apk
-          ls -la class-schedule.apk
+            --output zhixu-timetable.apk
+          ls -la zhixu-timetable.apk
 
-      # 无论 Release 是否创建成功, 都先把 APK 存成 Actions 产物,
-      # 避免 GitHub Releases API 抽风(HTTP 500)时 20 分钟的构建白跑
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: class-schedule-apk
-          path: class-schedule.apk
+          name: zhixu-timetable-apk
+          path: zhixu-timetable.apk
           retention-days: 14
 
       - name: Create GitHub Release and upload APK
@@ -76,12 +110,11 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
           else
-            TAG="v$(node -e "console.log(require('./app.json').expo.version)")"
+            TAG="v$(node -e "console.log(JSON.parse(require('fs').readFileSync('app.json','utf8').replace(/^\uFEFF/,'')).expo.version)")"
           fi
-          APK_NAME="class-schedule-${TAG}.apk"
-          mv class-schedule.apk "$APK_NAME"
-          TITLE="课表助手 $TAG"
-          # 更新内容: 优先取标签注释(多行), 没有注释则回退到提交信息
+          APK_NAME="zhixu-timetable-${TAG}.apk"
+          mv zhixu-timetable.apk "$APK_NAME"
+          TITLE="知叙课表 $TAG"
           UPDATE="$(git tag -l --format='%(contents)' "$TAG" | sed 's/^[[:space:]]*//' | sed '/^$/d' | head -n 40)"
           if [ -z "$UPDATE" ]; then
             UPDATE="$(git log -1 --pretty=%B | sed 's/^[[:space:]]*//' | sed '/^$/d' | head -n 40)"
@@ -97,13 +130,10 @@ jobs:
           - 覆盖安装不会丢失课表设置与本地数据
           EOF
           )
-          # 版本号带连字符后缀(如 v1.11.6-pre / v1.12.0-rc.1) → 标记为预发布版本
           PRERELEASE_FLAG=""
           case "$TAG" in
             *-*) PRERELEASE_FLAG="--prerelease" ;;
           esac
-          # GitHub Releases API 偶发 HTTP 500: 重试 5 次, 失败也只告警不判失败,
-          # APK 已在上一步存为 Actions 产物, 不会丢失
           ok=0
           for i in 1 2 3 4 5; do
             if gh release create "$TAG" "$APK_NAME" --title "$TITLE" --notes "$NOTES" $PRERELEASE_FLAG; then

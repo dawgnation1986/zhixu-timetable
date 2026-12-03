@@ -34,12 +34,6 @@ function NativeTabsFallback() {
       backgroundColor={usePageBackground(colors)}
       indicatorColor={colors.backgroundElement}
       labelStyle={{ selected: { color: colors.text } }}>
-      {!IS_MINI && (
-        <NativeTabs.Trigger name="home" contentStyle={{ backgroundColor: 'transparent' }}>
-          <NativeTabs.Trigger.Label>主站</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" />
-        </NativeTabs.Trigger>
-      )}
       <NativeTabs.Trigger name="timetable" contentStyle={{ backgroundColor: 'transparent' }}>
         <NativeTabs.Trigger.Label>课表</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/home.png')} renderingMode="template" />

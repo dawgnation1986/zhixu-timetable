@@ -8,10 +8,6 @@ import * as SplashScreen from 'expo-splash-screen';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BlurTargetProvider } from '@/components/glass-surface';
-import { UpdatePrompt } from '@/components/update-prompt';
-import { NoticePrompt } from '@/components/notice-prompt';
-import { CoachTour, startCoachTour, shouldShowTour } from '@/components/tour';
-import { OnboardingModal, shouldShowOnboarding } from '@/components/onboarding';
 import { AgreementModal, shouldShowAgreement } from '@/components/agreement';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { BackgroundLayer, GlassWallpaper, primeBackground } from '@/lib/background';
@@ -29,7 +25,6 @@ import { requestClassAccess, resetAccessAndEnsureDirs } from '@/lib/class-folder
 import { writeCacheSnapshot } from '@/lib/cache-snapshot';
 import { checkGradeUpdates, initNotifications, maintainNotifications, primeReminders, refreshTimetableAndRemind } from '@/lib/notifications';
 import { runNotifySelfCheck } from '@/lib/notify-log';
-import { IS_MINI } from '@/lib/variant';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -37,8 +32,8 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
   // expo-blur 57: Android 的 BlurView 必须指向一个 BlurTargetView 才会真的模糊
   const blurTargetRef = useRef<View>(null);
-  // 首次启动三步流程: 图文教程 → 用户协议 → 交互式新手引导
-  const [flow, setFlow] = useState<'onboarding' | 'agreement' | null>(null);
+  // 首次启动: 用户协议
+  const [flow, setFlow] = useState<'agreement' | null>(null);
 
   // 从后台回到前台: 静默拉一次最新课表并重排提醒(临时调课/换教室能及时生效)
   useEffect(() => {
@@ -88,16 +83,9 @@ export default function RootLayout() {
         });
       }
     });
-    // 首次启动: 图文教程 → 用户协议(拒绝则退出) → 新手引导
+    // 首次启动: 用户协议 (拒绝则退出)
     (async () => {
-      // 协议未同意: 先图文(未看过才弹)再协议; Mini 版不展示图文教程
-      if (await shouldShowAgreement()) {
-        if (!IS_MINI && (await shouldShowOnboarding())) setFlow('onboarding');
-        else setFlow('agreement');
-        return;
-      }
-      // 协议已同意的老用户: 未看过交互式引导则触发 (Mini 版不引导)
-      if (!IS_MINI && (await shouldShowTour())) startCoachTour();
+      if (await shouldShowAgreement()) setFlow('agreement');
     })();
     // 从系统授权页返回前台时重测权限: 授权立即生效, 无需重启 App
     const sub = AppState.addEventListener('change', (s) => {
@@ -126,44 +114,18 @@ export default function RootLayout() {
             }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="settings" />
-            <Stack.Screen name="sponsor" />
-            <Stack.Screen name="notices" />
-            <Stack.Screen name="news" />
-            <Stack.Screen name="welfare" />
-            <Stack.Screen name="temp-query" />
-            <Stack.Screen name="portal-page" />
-            <Stack.Screen name="todos" />
-            <Stack.Screen name="gpa" />
             <Stack.Screen name="timetable-ocr" />
             <Stack.Screen name="timetable-week" />
             <Stack.Screen name="timetable-export" />
             <Stack.Screen name="timetable-source" />
-            <Stack.Screen name="profile-edit" />
             <Stack.Screen name="cloud-backup" />
-            <Stack.Screen name="about-project" />
-            <Stack.Screen name="today" />
           </Stack>
         </BlurTargetView>
         <AnimatedSplashOverlay />
-        {/* Mini 版不自动弹更新/公告/引导, 检查更新放在设置页手动触发 */}
-        {!IS_MINI && <UpdatePrompt />}
-        {!IS_MINI && <NoticePrompt />}
-        {/* 交互式新手引导(全屏遮罩层, 首次启动自动/教程设置手动) */}
-        {!IS_MINI && <CoachTour />}
-        {/* 首次启动: 图文教程 → 用户协议 */}
-        {!IS_MINI && (
-          <OnboardingModal visible={flow === 'onboarding'} onClose={() => setFlow('agreement')} />
-        )}
         <AgreementModal
           visible={flow === 'agreement'}
           mode="gate"
-          onAccepted={() => {
-            setFlow(null);
-            // 等协议弹窗完全关闭后再启动引导, 否则两个 Modal 叠加会把引导步骤顶掉
-            setTimeout(() => {
-              void shouldShowTour().then((f) => f && startCoachTour());
-            }, 450);
-          }}
+          onAccepted={() => setFlow(null)}
         />
       </BlurTargetProvider>
     </ThemeProvider>

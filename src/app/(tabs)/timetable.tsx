@@ -964,12 +964,14 @@ function ClassicScreen() {
           </Pressable>
           </>
           )}
+          {!IS_MINI && (
           <Pressable
             onPress={() => router.push('/today')}
             style={[styles.dayBtn, { backgroundColor: 'rgba(22,163,74,0.12)' }]}>
             <Ionicons name="today-outline" size={14} color="#16a34a" />
             <Text style={{ color: '#16a34a', fontSize: 13 }}>今日课程</Text>
           </Pressable>
+          )}
         </View>
       </ScrollView>
       </TourTarget>
@@ -1320,6 +1322,7 @@ function ClassicScreen() {
                 style={[styles.modalBtn, { backgroundColor: colors.backgroundElement }]}>
                 <Text style={{ color: colors.text }}>关闭</Text>
               </Pressable>
+              {!IS_MINI && (
               <Pressable
                 onPress={() => {
                   if (!detailCell) return;
@@ -1336,6 +1339,7 @@ function ClassicScreen() {
                 style={[styles.modalBtn, { backgroundColor: '#16a34a' }]}>
                 <Text style={{ color: '#fff', fontWeight: '700' }}>记这节课的作业</Text>
               </Pressable>
+              )}
             </View>
           </AcrylicPanel>
         </Pressable>
