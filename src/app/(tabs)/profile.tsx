@@ -25,6 +25,7 @@ import { MaxContentWidth, Spacing, type Palette } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUiMode } from '@/hooks/use-ui-mode';
+import { uiModeLabel } from '@/lib/ui-mode';
 import { usePageBackground, useBgSetting } from '@/lib/background';
 import { useNightGlassDisabled } from '@/hooks/use-night-glass';
 import { useGlassTabReserve } from '@/components/night-tabs';
@@ -946,13 +947,28 @@ export default function ProfileScreen() {
               { title: '通知渠道', icon: 'notifications-circle-outline', onPress: () => setSection('notify'), tourId: 'pf.notifych' },
             ], 'pf.notify')}
 
-            {/* 极简模式: 隐藏「外观与个性化」整块入口；知叙课表保留(原版界面 / 液态玻璃切换) */}
-            {!minimal && renderGroup('外观与个性化', [
+            {/* 极简模式/Mini: 隐藏「外观与个性化」整块入口（Mini 只保留「界面风格」单入口） */}
+            {!minimal && !mini && renderGroup('外观与个性化', [
               { title: '主题预设', icon: 'color-palette-outline', onPress: () => setSection('appearance') },
               { title: '界面风格', icon: 'contrast-outline', onPress: () => setSection('appearance') },
               { title: '背景与透明控件', sub: `控件透明：${bg.ctrl ? '开' : '关'}`, icon: 'image-outline', onPress: () => setSection('appearance'), tourId: 'pf.bg' },
               { title: '外观模式', icon: 'sunny-outline', onPress: () => setSection('appearance') },
             ], 'pf.theme')}
+
+            {/* 知叙课表: 只开放界面风格(原版界面 / 液态玻璃) */}
+            {mini &&
+              renderGroup(
+                '界面',
+                [
+                  {
+                    title: '界面风格',
+                    sub: uiModeLabel(uiMode),
+                    icon: 'contrast-outline',
+                    onPress: () => setSection('appearance'),
+                  },
+                ],
+                'pf.ui',
+              )}
 
             {renderGroup('账号与数据', [
               // Mini 不绑定主站账号, 只保留备份/导出/云端
@@ -1116,7 +1132,12 @@ export default function ProfileScreen() {
         )}
 
         {/* 主题预设: 自定义/纯白/纯黑/墨夜/护眼米黄/淡雅蓝 (含主题导出/导入/自定义配色); 极简模式/Mini 整块隐藏 */}
-        {!minimal && section === 'appearance' && (
+        {!minimal && mini && section === 'appearance' && (
+          <View style={{ marginTop: 10 }}>
+            <UiModePicker />
+          </View>
+        )}
+        {!minimal && !mini && section === 'appearance' && (
         <>
         <ThemePresetPicker />
 
