@@ -84,6 +84,11 @@ export default function TimetableWeekScreen() {
     router.push(`/timetable-ocr?week=${week}` as never);
   }, [router, week]);
 
+  /** 编辑这一周已导入的课表(增删改课程后覆盖保存) */
+  const goEdit = useCallback(() => {
+    router.push(`/timetable-ocr?week=${week}&edit=1` as never);
+  }, [router, week]);
+
   const makeCurrent = useCallback(() => {
     void setCurrentWeek(week).then((s) => {
       setSemester(s);
@@ -210,6 +215,26 @@ export default function TimetableWeekScreen() {
           </Text>
         </Pressable>
 
+        {!!tt && (
+          <Pressable
+            onPress={goEdit}
+            style={{
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: 'rgba(37,99,235,0.45)',
+              paddingVertical: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}>
+            <Ionicons name="create-outline" size={18} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '800' }}>
+              手动编辑这一周的课程
+            </Text>
+          </Pressable>
+        )}
+
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {!isCurrent && (
             <GlassCard radius={12} style={styles.action} onPress={makeCurrent}>
@@ -232,7 +257,7 @@ export default function TimetableWeekScreen() {
 
         <Text style={{ color: colors.textSecondary, fontSize: 11, lineHeight: 17, textAlign: 'center' }}>
           课表页、桌面小组件和上课提醒只使用「当前周」的课表。{'\n'}
-          导入的文件支持图片识别、JSON / TXT / CSV 或直接粘贴文本。
+          已导入的周可点「手动编辑这一周的课程」增删改课程；也可重新导入图片 / Excel / JSON / CSV。
         </Text>
       </ScrollView>
     </SafeAreaView>

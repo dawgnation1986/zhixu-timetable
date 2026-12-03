@@ -341,3 +341,24 @@ export function buildTimetableFromCourses(courses: OcrCourse[]): Timetable {
 
   return { rows, loading: false };
 }
+
+/** 课表结构 → 可编辑课程列表(给「编辑这一周的课表」用) */
+export function coursesFromTimetable(tt: Timetable): OcrCourse[] {
+  const out: OcrCourse[] = [];
+  for (const row of tt.rows) {
+    row.days.forEach((list, day) => {
+      list.forEach((c, i) => {
+        out.push({
+          id: `edit-${row.index}-${day}-${i}`,
+          name: c.name,
+          location: c.location,
+          teacher: c.teacher,
+          weeks: c.weeks ?? '',
+          day,
+          period: row.period,
+        });
+      });
+    });
+  }
+  return out;
+}

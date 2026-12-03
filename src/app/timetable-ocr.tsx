@@ -1,5 +1,5 @@
 /** 课表导入: 图片识别 / JSON / TXT / CSV → 人工校正 → 写入外部课表 */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -31,11 +31,12 @@ import { getScheduleSource } from '@/lib/schedule-source';
 import { hasCustomTimes, hasManualSeason } from '@/lib/schedule-times';
 import {
   buildTimetableFromCourses,
+  coursesFromTimetable,
   OCR_PERIODS,
   parseOcrCourses,
   type OcrCourse,
 } from '@/lib/timetable-ocr';
-import { saveWeekTimetable, setCurrentWeek } from '@/lib/timetable-semester';
+import { loadSemester, saveWeekTimetable, setCurrentWeek } from '@/lib/timetable-semester';
 import { buildFormatRules, parseTimetableData, type ParsedCourse } from '@/lib/timetable-data';
 import { parseWorkbookBase64 } from '@/lib/excel-data';
 
@@ -47,9 +48,11 @@ export default function TimetableImportScreen() {
   const colors = useTheme();
   const pageBg = usePageBackground(colors);
   const router = useRouter();
-  const params = useLocalSearchParams<{ week?: string }>();
+  const params = useLocalSearchParams<{ week?: string; edit?: string }>();
   // 从「第 N 周」详情页进入: 导入结果写入这一周
   const weekNo = Math.max(1, Number(params.week) || 1);
+  // edit=1: 编辑这一周已导入的课表(而不是新导入)
+  const editing = params.edit === '1';
 
   const [mode, setMode] = useState<'image' | 'data' | 'manual'>('image');
   // 手动录入: 保存后是否直接设为当前周(课表页、小组件、提醒立即生效)
@@ -64,6 +67,19 @@ export default function TimetableImportScreen() {
   const [pasted, setPasted] = useState('');
   const [dataFile, setDataFile] = useState('');
   const [rulesOpen, setRulesOpen] = useState(false);
+
+  // 编辑模式: 把这一周已导入的课表转成可编辑列表, 保存后覆盖写回同一周
+  useEffect(() => {
+    if (!editing) return;
+    void loadSemester().then((s) => {
+      const tt = s.weeks.find((w) => w.week === weekNo)?.tt;
+      if (!tt) return;
+      setCourses(coursesFromTimetable(tt));
+      setMode('manual');
+      setMakeCurrent(s.currentWeek === weekNo);
+      setVia(`第 ${weekNo} 周已导入课表`);
+    });
+  }, [editing, weekNo]);
 
   const pickImage = useCallback(async () => {
     try {
@@ -239,7 +255,7 @@ export default function TimetableImportScreen() {
           ? ''
           : '\n\n提示：上课提醒按「作息时间表」计算，当前为默认作息。若与学校作息不同，请先设置作息时间，否则提醒时间会不准。';
         Alert.alert(
-          '导入成功',
+          editing ? '已保存' : '导入成功',
           (external
             ? `已把 ${list.length} 门课程保存到第 ${weekNo} 周${isCurrent ? '，当前周课表已更新' : '。把它设为当前周后才会在课表页生效'}`
             : `已把 ${list.length} 门课程保存到第 ${weekNo} 周。到「课表数据设置」打开外置课表开关即可使用`) + timesTip,
@@ -332,7 +348,9 @@ export default function TimetableImportScreen() {
           <Ionicons name="arrow-back" size={22} color={colors.text} />
           <Text style={{ color: colors.text, fontSize: 16 }}>返回</Text>
         </Pressable>
-        <Text style={[styles.title, { color: colors.text }]}>导入第 {weekNo} 周课表</Text>
+        <Text style={[styles.title, { color: colors.text }]}>
+          {editing ? `编辑第 ${weekNo} 周课表` : `导入第 ${weekNo} 周课表`}
+        </Text>
         <View style={styles.backBtn} />
       </View>
 
@@ -596,7 +614,7 @@ export default function TimetableImportScreen() {
               style={[styles.importBtn, { opacity: importing ? 0.6 : 1 }]}>
               {importing && <ActivityIndicator size="small" color="#fff" />}
               <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>
-                {importing ? '正在保存…' : `保存到第 ${weekNo} 周`}
+                {importing ? '正在保存…' : editing ? '保存修改' : `保存到第 ${weekNo} 周`}
               </Text>
             </Pressable>
             <Text style={[styles.note, { color: colors.textSecondary }]}>
