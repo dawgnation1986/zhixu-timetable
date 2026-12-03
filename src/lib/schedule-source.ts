@@ -1,16 +1,14 @@
 /**
- * 课表数据源: builtin=教务系统内置课表 / external=导入的外部课表
- * - 开关持久化在 AsyncStorage, 页面通过 useScheduleSource() 订阅
- * - 随备份/云同步一起恢复(BACKUP_SECTIONS 里注册了 schedule.source.v1)
+ * 课表数据源: 知叙课表只使用导入的外置课表, 不提供教务系统内置课表
+ * - 保留原有接口(页面/备份/提醒仍通过它判断数据源), 值恒为 external
+ * - 启动时把持久化值统一改写为 external, 兼容旧版本安装过的 builtin 设置
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { IS_MINI } from './variant';
 
 export type ScheduleSource = 'builtin' | 'external';
 
 const KEY = 'schedule.source.v1';
 
-let source: ScheduleSource = 'builtin';
 let primed = false;
 let priming: Promise<void> | null = null;
 const subs = new Set<() => void>();
@@ -20,25 +18,22 @@ function notify() {
 }
 
 export function getScheduleSource(): ScheduleSource {
-  return source;
+  return 'external';
 }
 
 export function isExternalSchedule(): boolean {
-  return source === 'external';
+  return true;
 }
 
-/** 读取持久化选项(只读一次); 读取失败按内置课表处理 */
+/** 旧版本可能存过 builtin: 统一改写成 external, 页面无需再处理内置课表 */
 export function primeScheduleSource(): Promise<void> {
   if (primed) return Promise.resolve();
   if (priming) return priming;
   priming = AsyncStorage.getItem(KEY)
     .then((v) => {
-      // Mini 版没有内置课表可用, 未设置过时默认走外置课表
-      source = v === 'external' ? 'external' : v === 'builtin' ? 'builtin' : IS_MINI ? 'external' : 'builtin';
+      if (v !== 'external') void AsyncStorage.setItem(KEY, 'external').catch(() => {});
     })
-    .catch(() => {
-      source = IS_MINI ? 'external' : 'builtin';
-    })
+    .catch(() => {})
     .finally(() => {
       primed = true;
       priming = null;
@@ -47,11 +42,9 @@ export function primeScheduleSource(): Promise<void> {
   return priming;
 }
 
-export function setScheduleSource(v: ScheduleSource): void {
-  if (source === v) return;
-  source = v;
+export function setScheduleSource(_v: ScheduleSource): void {
+  void AsyncStorage.setItem(KEY, 'external').catch(() => {});
   notify();
-  void AsyncStorage.setItem(KEY, v).catch(() => {});
 }
 
 /** 恢复备份后重新读取持久化值(内存里的旧值会失效) */

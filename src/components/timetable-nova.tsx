@@ -16,12 +16,12 @@ import {
   fetchTimetable,
   type Timetable,
 } from '@/lib/timetable';
-import { loadSettings, loadTimetableCache, saveTimetableCache, saveTimetableUI, weekKeyOf, type TimetableUI } from '@/lib/settings';
+import { loadSettings, saveTimetableCache, saveTimetableUI, weekKeyOf, type TimetableUI } from '@/lib/settings';
 import { refreshWidgets } from '@/lib/widget';
 import { getPeriodTimes, subscribeTimes } from '@/lib/schedule-times';
 import { scheduleClassReminders } from '@/lib/notifications';
 import { loadCurrentWeekTimetable } from '@/lib/timetable-semester';
-import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
+import { getScheduleSource, primeScheduleSource } from '@/lib/schedule-source';
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
 import { GlassSurface, GLASS_LINE } from '@/components/glass-surface';
 
@@ -73,26 +73,16 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
   const [now, setNow] = useState(() => beijingNow());
   const [selected, setSelected] = useState(() => beijingNow());
   const [periodTimes, setPeriodTimes] = useState(getPeriodTimes());
-  const [imported, setImported] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => subscribeTimes(() => setPeriodTimes(getPeriodTimes())), []);
 
-  // 打开页面先显示本周的缓存课表(秒开), 后台必定重新拉取最新数据; 外置课表优先
+  // 打开页面先显示本周的外置课表(秒开), 不再读取教务系统缓存
   useEffect(() => {
     void (async () => {
       await primeScheduleSource();
-      if (getScheduleSource() === 'external') {
-        const cur = await loadCurrentWeekTimetable();
-        if (cur) {
-          setImported(true);
-          setTimetable(cur);
-          setLoading(false);
-        }
-      }
-      const c = await loadTimetableCache();
-      if (c && c.weekKey === weekKeyOf(beijingNow())) {
-        setTimetable((cur) => cur ?? c.tt);
+      const cur = await loadCurrentWeekTimetable();
+      if (cur) {
+        setTimetable(cur);
         setLoading(false);
       }
     })();
@@ -106,12 +96,11 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
         setError(null);
         setNoSettings(false);
         try {
-          // 数据源为「外置课表」时只展示导入的课表; 内置课表则忽略导入数据
+          // 只展示「当前周」导入的外置课表
           if (getScheduleSource() === 'external') {
             const cur = await loadCurrentWeekTimetable();
             if (cur) {
               if (alive) {
-                setImported(true);
                 setTimetable(cur);
                 const s0 = await loadSettings();
                 if (s0) setClassName(s0.bjLabel);
@@ -119,12 +108,10 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
               return;
             }
             if (alive) {
-              setImported(false);
-              setError('还没有外部课表。去「我的 → 课表与学习 → 课表数据设置」添加周次并导入，或切回内置课表');
+              setError('还没有外部课表。去「设置 → 课表与学习 → 课表数据设置」添加周次并导入');
             }
             return;
           }
-          if (alive) setImported(false);
           const s = await loadSettings();
           if (!s) {
             if (alive) setNoSettings(true);
@@ -152,15 +139,8 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
         alive = false;
         clearInterval(t);
       };
-    }, [selected, reloadKey]),
+    }, [selected]),
   );
-
-  /** 回到内置课表: 只切换数据源, 已导入的分周课表保留 */
-  const exitImported = useCallback(() => {
-    setScheduleSource('builtin');
-    setImported(false);
-    setReloadKey((k) => k + 1);
-  }, []);
 
   const mins = now.getHours() * 60 + now.getMinutes();
 
@@ -267,21 +247,6 @@ export function NovaTimetable({ onSwitchUI }: { onSwitchUI: (ui: TimetableUI) =>
           </Pressable>
         )}
       </View>
-
-      {imported && (
-        <Pressable
-          onPress={exitImported}
-          style={{
-            alignSelf: 'center',
-            marginTop: 8,
-            borderRadius: 8,
-            paddingHorizontal: 10,
-            paddingVertical: 5,
-            backgroundColor: 'rgba(245,158,11,0.15)',
-          }}>
-          <Text style={{ color: '#d97706', fontSize: 11.5 }}>当前为外部课表 · 点此切回内置课表</Text>
-        </Pressable>
-      )}
 
       {/* 周日期条 */}
       <View

@@ -90,7 +90,6 @@ import { useSuperGlass } from '@/hooks/use-super-glass';
 import { setMinimalMode } from '@/lib/minimal-mode';
 import { resetAppearanceToDefault } from '@/lib/appearance-reset';
 import { useMinimalMode } from '@/hooks/use-minimal-mode';
-import { useScheduleSource } from '@/hooks/use-schedule-source';
 import { OnboardingModal } from '@/components/onboarding';
 import { TourTarget, registerTourScroller, registerTourResetter, startCoachTour } from '@/components/tour';
 import { AgreementModal } from '@/components/agreement';
@@ -314,8 +313,6 @@ export default function ProfileScreen() {
   const minimal = useMinimalMode();
   // Mini 版: 只保留课表、作息、提醒、备份与更新, 与极简模式叠加生效
   const mini = IS_MINI;
-  // 课表数据源: 内置(教务系统) / 外置(导入)
-  const scheduleSource = useScheduleSource();
   const glassLine = scheme === 'dark' ? 'rgba(255,255,255,0.40)' : 'rgba(0,0,0,0.30)';
   const glassBorder = (active = false) =>
     glass ? { borderWidth: 1, borderColor: active ? 'rgba(37,99,235,0.55)' : glassLine } : null;
@@ -446,7 +443,6 @@ export default function ProfileScreen() {
     { title: 'SuperGlass 全局液态玻璃', kw: 'superglass 玻璃 液态 全局 材质 卡片 控件 弹窗 按钮 毛玻璃', hint: '外观与个性化', icon: 'sparkles-outline' as const, go: () => goSection('appearance') },
     { title: '外观模式 (跟随系统/浅色/深色)', kw: '外观 模式 浅色 深色 跟随 系统 亮色 暗色', hint: '外观与个性化', icon: 'sunny-outline' as const, go: () => goSection('appearance') },
     { title: '自定义背景图 (背景/壁纸/透明度/控件透明)', kw: '背景 壁纸 图片 透明度 控件 全透明 毛玻璃', hint: '外观与个性化', icon: 'image-outline' as const, go: () => goSection('appearance') },
-    { title: '班级课表设置 (系部/专业/班级)', kw: '班级 课表 系部 专业 设置 校园 数据', hint: '课表与学习', icon: 'school-outline' as const, go: () => { goSection('schedule'); router.push('/settings' as never); } },
     { title: '作息时间表 (冬季/夏季/手动编辑/JSON导入)', kw: '作息 时间 表 冬季 夏季 上课 下课 时间点', hint: '课表与学习', icon: 'time-outline' as const, go: () => { goSection('schedule'); setShowTimes(true); } },
     { title: '上课提醒 (上课/下课提前分钟数)', kw: '提醒 通知 上课 下课 提前 分钟 消息', hint: '提醒与通知', icon: 'notifications-outline' as const, go: () => goSection('notify') },
     { title: '考试提醒 (考前一天/当天自动提醒)', kw: '考试 提醒 通知 考场 考前', hint: '提醒与通知', icon: 'pencil-outline' as const, go: () => goSection('notify') },
@@ -455,7 +451,7 @@ export default function ProfileScreen() {
     { title: '自启动 / 后台权限 (重启后提醒仍然生效)', kw: '自启动 后台 权限 电池 优化 省电 重启 熄屏 提醒 不走', hint: '提醒与通知', icon: 'battery-half-outline' as const, go: () => goSection('notify') },
     { title: '天气城市 (跟随定位/手动设置)', kw: '天气 城市 定位 温度 手动', hint: '提醒与通知', icon: 'cloud-outline' as const, go: () => { goSection('notify'); setWxOpen(true); } },
     { title: '倒计时 (四六级/期末考试)', kw: '倒计时 四六级 期末 考试 日期', hint: '课表与学习', icon: 'hourglass-outline' as const, go: () => goSection('schedule') },
-    { title: '课表数据设置 (内置课表/外置课表 开关, 按周导入, 课表预览, 云端同步)', kw: '课表 数据 设置 数据源 内置 外置 导入 外部 切换 预览 开关 同步 周次 学期 当前周', hint: '独立页面', icon: 'swap-horizontal-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-source' as never); } },
+    { title: '课表数据设置 (按周导入, 课表预览, 云端同步)', kw: '课表 数据 设置 数据源 外置 导入 外部 预览 同步 周次 学期 当前周', hint: '独立页面', icon: 'swap-horizontal-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-source' as never); } },
     { title: '课表截图导入 (图片识别课程)', kw: '课表 截图 导入 OCR 识别 图片 相册 扫描 拍照 JSON TXT CSV', hint: '独立页面', icon: 'scan-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-ocr' as never); } },
     { title: '导出课表 / AI 格式提示词 (JSON/Excel/图片/PPT/日历)', kw: '导出 课表 json txt csv excel xlsx 图片 png ppt 日历 ics ai 提示词 prompt 格式 生成', hint: '独立页面', icon: 'download-outline' as const, go: () => { setSearchOpen(false); router.push('/timetable-export' as never); } },
     { title: '每日新闻 (要闻/即时)', kw: '新闻 每日 要闻 即时 资讯 热点 中国新闻网', hint: '独立页面', icon: 'newspaper-outline' as const, go: () => { setSearchOpen(false); router.push('/news' as never); } },
@@ -909,7 +905,7 @@ export default function ProfileScreen() {
                 : ([{ title: '我的课表', sub: `当前班级：${classLabel ?? '未设置'}`, icon: 'school-outline', onPress: () => router.push('/settings' as never) }] as GroupRow[])),
               {
                 title: '课表数据设置',
-                sub: scheduleSource === 'external' ? '当前：外置课表（导入）' : '当前：内置课表（教务系统）',
+                sub: '当前：外置课表（导入）',
                 icon: 'swap-horizontal-outline',
                 onPress: () => router.push('/timetable-source' as never),
               },

@@ -1,4 +1,4 @@
-/** 课表数据设置: 开关切换内置(教务系统)/外置(导入)课表, 外置课表按学期分周管理 */
+/** 课表数据设置: 知叙课表只使用导入的外置课表, 按学期分周管理 */
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -20,9 +19,7 @@ import { TimetablePreview } from '@/components/timetable-preview';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { PageBackdrop, usePageBackground } from '@/lib/background';
-import { useScheduleSource } from '@/hooks/use-schedule-source';
-import { setScheduleSource } from '@/lib/schedule-source';
-import { beijingNow, type Timetable } from '@/lib/timetable';
+import { beijingNow } from '@/lib/timetable';
 import {
   addWeek,
   clearSemester,
@@ -36,7 +33,7 @@ import {
   setCurrentWeek,
   type SemesterTimetable,
 } from '@/lib/timetable-semester';
-import { loadTimetableCache, saveTimetableCache, weekKeyOf } from '@/lib/settings';
+import { saveTimetableCache, weekKeyOf } from '@/lib/settings';
 import { scheduleClassReminders } from '@/lib/notifications';
 import { refreshWidgets } from '@/lib/widget';
 
@@ -52,10 +49,8 @@ export default function TimetableSourceScreen() {
   const colors = useTheme();
   const pageBg = usePageBackground(colors);
   const router = useRouter();
-  const source = useScheduleSource();
 
   const [semester, setSemester] = useState<SemesterTimetable | null>(null);
-  const [cache, setCache] = useState<{ weekKey: string; tt: Timetable } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [genOpen, setGenOpen] = useState(false);
   const [genText, setGenText] = useState('18');
@@ -69,10 +64,8 @@ export default function TimetableSourceScreen() {
       let alive = true;
       void (async () => {
         const sem = await loadSemester();
-        const c = await loadTimetableCache();
         if (!alive) return;
         setSemester(sem);
-        setCache(c);
         setLoaded(true);
         setSelectMode(false);
         setSelected([]);
@@ -83,20 +76,13 @@ export default function TimetableSourceScreen() {
     }, []),
   );
 
-  const external = source === 'external';
   const weeks = semester?.weeks ?? [];
   const currentWeek = semester?.currentWeek ?? 1;
   const externalTt = semester ? currentWeekTimetable(semester) : null;
-  const tt = external ? externalTt : cache?.tt ?? null;
-  const from = external
-    ? externalTt
-      ? `外置课表（第 ${currentWeek} 周）`
-      : `外置课表（第 ${currentWeek} 周 · 还没有课表）`
-    : cache
-      ? cache.weekKey === weekKeyOf(beijingNow())
-        ? '内置课表（本周缓存）'
-        : '内置课表（上次缓存）'
-      : '内置课表（还没有缓存）';
+  const tt = externalTt;
+  const from = externalTt
+    ? `外置课表（第 ${currentWeek} 周）`
+    : `外置课表（第 ${currentWeek} 周 · 还没有课表）`;
   const courseCount = courseCountOf(tt);
 
   /** 当前周同步到小组件/提醒(仅外置课表生效时) */
@@ -111,26 +97,6 @@ export default function TimetableSourceScreen() {
       void refreshWidgets().catch(() => {});
     },
     [],
-  );
-
-  const toggle = useCallback(
-    (next: boolean) => {
-      setScheduleSource(next ? 'external' : 'builtin');
-      if (next) {
-        void (async () => {
-          const s = semester ?? (await loadSemester());
-          const target = currentWeekTimetable(s);
-          if (target) {
-            await saveTimetableCache(target, weekKeyOf(beijingNow())).catch(() => {});
-            void scheduleClassReminders(target).catch(() => {});
-          }
-          void refreshWidgets().catch(() => {});
-        })();
-      } else {
-        void refreshWidgets().catch(() => {});
-      }
-    },
-    [semester],
   );
 
   const onAddWeek = useCallback(() => {
@@ -153,10 +119,10 @@ export default function TimetableSourceScreen() {
     (week: number) => {
       void setCurrentWeek(week).then((s) => {
         setSemester(s);
-        applyRuntime(s, external);
+        applyRuntime(s, true);
       });
     },
-    [applyRuntime, external],
+    [applyRuntime],
   );
 
   /** 删除单周(列表页直接操作, 不用进详情) */
@@ -171,13 +137,13 @@ export default function TimetableSourceScreen() {
             void removeWeek(week).then((s) => {
               setSemester(s);
               setSelected((list) => list.filter((n) => n !== week));
-              applyRuntime(s, external);
+              applyRuntime(s, true);
             });
           },
         },
       ]);
     },
-    [applyRuntime, external],
+    [applyRuntime],
   );
 
   const exitSelect = useCallback(() => {
@@ -207,12 +173,12 @@ export default function TimetableSourceScreen() {
             const s = await loadSemester();
             setSemester(s);
             exitSelect();
-            applyRuntime(s, external);
+            applyRuntime(s, true);
           })();
         },
       },
     ]);
-  }, [applyRuntime, exitSelect, external, selected]);
+  }, [applyRuntime, exitSelect, selected]);
 
   /** 批量删除所选周(周次和课表一起删除) */
   const batchRemove = useCallback(() => {
@@ -228,12 +194,12 @@ export default function TimetableSourceScreen() {
             const s = await loadSemester();
             setSemester(s);
             exitSelect();
-            applyRuntime(s, external);
+            applyRuntime(s, true);
           })();
         },
       },
     ]);
-  }, [applyRuntime, exitSelect, external, selected]);
+  }, [applyRuntime, exitSelect, selected]);
 
   /** 快捷导入: 还没有周次时自动先加第 1 周 */
   const importCurrent = useCallback(async () => {
@@ -244,7 +210,7 @@ export default function TimetableSourceScreen() {
   }, [semester, router]);
 
   const clearAll = useCallback(() => {
-    Alert.alert('清除所有外部课表', '删除全部周次和已导入的课表，并切回内置课表？', [
+    Alert.alert('清除所有外部课表', '删除全部周次和已导入的课表？', [
       { text: '取消', style: 'cancel' },
       {
         text: '清除',
@@ -252,7 +218,6 @@ export default function TimetableSourceScreen() {
         onPress: () => {
           void clearSemester().then((s) => {
             setSemester(s);
-            setScheduleSource('builtin');
             void refreshWidgets().catch(() => {});
           });
         },
@@ -293,7 +258,7 @@ export default function TimetableSourceScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* 数据源开关: 内置(教务系统) / 外置(导入) */}
+        {/* 数据源: 只使用导入的外置课表 */}
         <GlassCard style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View
@@ -308,17 +273,11 @@ export default function TimetableSourceScreen() {
               <Ionicons name="swap-horizontal" size={19} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>使用外置课表</Text>
+              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>外置课表</Text>
               <Text style={{ color: colors.textSecondary, fontSize: 11.5, marginTop: 2 }}>
-                {external ? '已开启 · 课表、小组件与提醒都用当前周的外置课表' : '关闭时使用教务系统内置课表'}
+                课表、小组件与提醒都使用「当前周」导入的课表
               </Text>
             </View>
-            <Switch
-              value={external}
-              onValueChange={toggle}
-              trackColor={{ false: 'rgba(120,120,128,0.35)', true: '#2563EB' }}
-              thumbColor="#ffffff"
-            />
           </View>
 
           <View
@@ -330,12 +289,12 @@ export default function TimetableSourceScreen() {
               gap: 4,
             }}>
             <Text style={{ color: colors.textSecondary, fontSize: 12 }}>当前数据源：{from}</Text>
-            {external && externalTt && (
+            {externalTt && (
               <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                 共 {courseCount} 门课 · 第 {currentWeek} 周
               </Text>
             )}
-            {external && !externalTt && (
+            {!externalTt && (
               <Pressable
                 onPress={() => router.push(`/timetable-week?week=${currentWeek}` as never)}
                 style={[styles.warnRow, { borderColor: 'rgba(234,179,8,0.55)' }]}>
@@ -586,7 +545,7 @@ export default function TimetableSourceScreen() {
         <GlassCard style={[styles.card, { paddingHorizontal: 10 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 6 }}>
             <Text style={{ flex: 1, color: colors.text, fontSize: 14, fontWeight: '800' }}>
-              课表预览{external ? ` · 第 ${currentWeek} 周` : ''}
+              课表预览 · 第 {currentWeek} 周
               {courseCount ? ` · ${courseCount} 门课` : ''}
             </Text>
             {!loaded && <ActivityIndicator size="small" color={colors.primary} />}
@@ -599,9 +558,7 @@ export default function TimetableSourceScreen() {
               <View style={{ alignItems: 'center', paddingVertical: 22, gap: 6 }}>
                 <Ionicons name="calendar-outline" size={26} color={colors.textSecondary} />
                 <Text style={{ color: colors.textSecondary, fontSize: 12.5, textAlign: 'center', lineHeight: 19 }}>
-                  {external
-                    ? `第 ${currentWeek} 周还没有课表\n点上面的周次进去导入，或先添加一周`
-                    : '还没有内置课表缓存\n打开课表页刷新一次即可预览'}
+                  {`第 ${currentWeek} 周还没有课表\n点上面的周次进去导入，或先添加一周`}
                 </Text>
               </View>
             )

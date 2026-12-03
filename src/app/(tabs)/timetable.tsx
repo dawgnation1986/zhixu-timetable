@@ -50,7 +50,7 @@ import { getExams, type ExamInfo } from '@/lib/school-data';
 import { daysUntil, loadCountdowns, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
 import { semesterWeekNo, weekRangeText } from '@/lib/week';
 import { currentWeekTimetable, loadSemester } from '@/lib/timetable-semester';
-import { getScheduleSource, primeScheduleSource, setScheduleSource } from '@/lib/schedule-source';
+import { getScheduleSource, primeScheduleSource } from '@/lib/schedule-source';
 import { IS_MINI } from '@/lib/variant';
 
 const WEEK_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -478,7 +478,7 @@ function ClassicScreen() {
       }
       setImported(false);
       setLoading(false);
-      setError('还没有外部课表。去「我的 → 课表与学习 → 课表数据设置」添加周次并导入，或切回内置课表');
+      setError('还没有外部课表。去「设置 → 课表与学习 → 课表数据设置」添加周次并导入');
       return;
     }
     setExtWeek(null);
@@ -585,13 +585,6 @@ function ClassicScreen() {
   const exitTemp = useCallback(() => {
     setTempOverride(null);
     refresh();
-  }, [refresh]);
-
-  /** 回到内置课表: 只切换数据源, 已导入的分周课表保留 */
-  const exitImported = useCallback(() => {
-    setScheduleSource('builtin');
-    setImported(false);
-    refresh(undefined, undefined, undefined, true);
   }, [refresh]);
 
   const bjDay = selectedDate.getDay(); // 0=周日
@@ -980,14 +973,6 @@ function ClassicScreen() {
         <Pressable onPress={exitTemp} style={[styles.tempBanner, { backgroundColor: 'rgba(37,99,235,0.12)' }]}>
           <Text style={{ color: colors.primary, fontSize: 12 }}>
             临时查看：{settings?.bjLabel ?? '我的课表'} · 点击返回我的班级
-          </Text>
-        </Pressable>
-      )}
-
-      {imported && !IS_MINI && (
-        <Pressable onPress={exitImported} style={[styles.tempBanner, { backgroundColor: 'rgba(245,158,11,0.15)' }]}>
-          <Text style={{ color: '#d97706', fontSize: 12 }}>
-            当前为外部课表 · 点击切回内置课表
           </Text>
         </Pressable>
       )}
