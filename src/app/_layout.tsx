@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { BlurTargetProvider } from '@/components/glass-surface';
 import { AgreementModal, shouldShowAgreement } from '@/components/agreement';
+import { UpdatePrompt } from '@/components/update-prompt';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { BackgroundLayer, GlassWallpaper, primeBackground } from '@/lib/background';
 import { primeScheduleTimes } from '@/lib/schedule-times';
@@ -122,6 +123,8 @@ export default function RootLayout() {
           </Stack>
         </BlurTargetView>
         <AnimatedSplashOverlay />
+        {/* 启动自动检查更新: 有新版本时弹窗提示 */}
+        <UpdatePrompt />
         <AgreementModal
           visible={flow === 'agreement'}
           mode="gate"
