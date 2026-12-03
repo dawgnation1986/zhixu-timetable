@@ -48,6 +48,7 @@ import {
   type CloudSession,
 } from '@/lib/cloud';
 import { getSiteUrl } from '@/lib/site';
+import { APP_VARIANT_LABEL } from '@/lib/app-variant';
 
 type Mode = 'login' | 'register';
 
@@ -529,6 +530,9 @@ export default function CloudBackupScreen() {
                   </Text>
                   <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
                     头像会自动随备份上传，官网会员中心与网页端会显示 App 里的头像。
+                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 11, marginTop: 2 }}>
+                    这里的备份只属于「{APP_VARIANT_LABEL}」，与完整版云端备份相互隔离；两版账号互通，登录同一个账号也能各自恢复。
                   </Text>
                   <View style={styles.chipWrap}>
                     {sections.map((s) => {

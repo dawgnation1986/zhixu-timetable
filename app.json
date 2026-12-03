@@ -2,7 +2,7 @@
   "expo": {
     "name": "知叙课表",
     "slug": "zhixu-timetable",
-    "version": "2.0.5",
+    "version": "2.0.6",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "zhixu",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.zhixu.timetable",
-      "versionCode": 5,
+      "versionCode": 6,
       "usesCleartextTraffic": true,
       "permissions": [
         "REQUEST_INSTALL_PACKAGES",

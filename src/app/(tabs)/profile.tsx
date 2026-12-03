@@ -34,6 +34,7 @@ import { getThemeMode, saveThemeMode, subscribeTheme, themeModeLabel, type Theme
 import { getWeatherCity, setWeatherCity } from '@/lib/weather';
 import { addCountdown, loadCountdowns, removeCountdown, subscribeCountdowns, type Countdown } from '@/lib/countdowns';
 import { exportBackup, importBackup, saveBackupToClass, summarizeBackup } from '@/lib/backup';
+import { variantLabel } from '@/lib/app-variant';
 import {
   clearBackground,
   getBackground,
@@ -1792,7 +1793,7 @@ export default function ProfileScreen() {
                 <View style={{ gap: 6 }}>
                   <Text style={{ color: colors.textSecondary, fontSize: 12.5, lineHeight: 19 }}>
                     {s.classLabel ? `班级：${s.classLabel}\n` : ''}
-                    共 {s.sections.length} 项配置 · 导出于 {new Date(s.at).toLocaleString('zh-CN')}
+                    共 {s.sections.length} 项配置 · {s.variant ? `${variantLabel(s.variant)} · ` : ''}导出于 {new Date(s.at).toLocaleString('zh-CN')}
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     {s.sections.map((label) => (
